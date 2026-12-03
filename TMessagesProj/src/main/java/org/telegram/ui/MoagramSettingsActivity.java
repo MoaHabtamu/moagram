@@ -19,8 +19,10 @@ import org.telegram.messenger.MoagramPush;
 import org.telegram.messenger.MoagramUnifiedPush;
 import org.telegram.messenger.MoagramUpdateController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
@@ -397,9 +399,10 @@ public class MoagramSettingsActivity extends BaseFragment implements Notificatio
                         );
                         cell.setTextValueColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
                     } else if (position == keepAliveRow) {
-                        MessagesController mc = MessagesController.getInstance(currentAccount);
-                        boolean both = mc.keepAliveService && mc.backgroundConnection;
-                        boolean any = mc.keepAliveService || mc.backgroundConnection;
+                        boolean keepAlive = NotificationsService.isKeepAliveEnabled();
+                        boolean bgConn = ConnectionsManager.getInstance(currentAccount).isPushConnectionEnabled();
+                        boolean both = keepAlive && bgConn;
+                        boolean any = keepAlive || bgConn;
                         cell.setTextAndValue(
                                 LocaleController.getString(R.string.BackgroundHealthKeepAlive),
                                 LocaleController.getString(both

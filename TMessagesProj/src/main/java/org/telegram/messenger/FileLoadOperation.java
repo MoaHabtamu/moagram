@@ -323,7 +323,7 @@ public class FileLoadOperation {
             bigFileSizeFrom = 1024 * 1024;
             maxDownloadRequests = 8;
             maxDownloadRequestsBig = 16;
-        } else if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams) && !forceSmallChunk) {
+        } else if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get()) && !forceSmallChunk) {
             downloadChunkSize = 1024 * 32;
             downloadChunkSizeBig = 1024 * 512;
             bigFileSizeFrom = 10 * 1024 * 1024;
@@ -895,7 +895,7 @@ public class FileLoadOperation {
             }
             return;
         }
-        useDownloadByteBudget = !MessagesController.getInstance(currentAccount).downloadImprovementKillswitch &&
+        useDownloadByteBudget = !MessagesController.getInstance(currentAccount).config.downloadImprovementKillswitch.get() &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
