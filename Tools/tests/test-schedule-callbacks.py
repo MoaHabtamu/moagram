@@ -30,9 +30,15 @@ public class ScheduleCallbackTest {
         void dismissInstant() {}
     }
     static class Sender {
+        @FunctionalInterface
+        interface SendRunner {
+            void run(boolean notify, int scheduleDate, int scheduleRepeatPeriod);
+        }
         Preview messageSendPreview;
         int calls, date, repeat;
         boolean silent;
+        SendRunner send = (notify, scheduleDate, scheduleRepeatPeriod) ->
+                sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true);
         boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long stars, boolean confirm) {
             calls++;
             date = scheduleDate;
