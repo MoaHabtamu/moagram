@@ -91,6 +91,7 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.MoagramStoryHelper;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
@@ -1830,6 +1831,14 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                     popupMenu.dismiss();
                                 }
                             });
+                            if (allowShare && SharedConfig.allowSaveRestrictedMedia) {
+                                ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_forward, getString(R.string.Forward), false, resourcesProvider).setOnClickListener(v -> {
+                                    shareStory(true);
+                                    if (popupMenu != null) {
+                                        popupMenu.dismiss();
+                                    }
+                                });
+                            }
                         }
 
                         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && !currentStory.isLive && !isChannel) {
@@ -2070,7 +2079,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                         }
 
                         if (!unsupported && allowShare && !currentStory.isLive) {
-                            if (UserConfig.getInstance(currentAccount).isPremium()) {
+                            if (UserConfig.getInstance(currentAccount).isPremium() || SharedConfig.allowSaveRestrictedMedia) {
                                 ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_gallery, getString(R.string.SaveToGallery), false, resourcesProvider).setOnClickListener(v -> {
                                     saveToGallery();
                                     if (popupMenu != null) {
@@ -2104,6 +2113,15 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                     }
                                 });
                             }
+                        }
+
+                        if (!unsupported && allowShare && !currentStory.isLive && SharedConfig.allowSaveRestrictedMedia) {
+                            ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_forward, getString(R.string.Forward), false, resourcesProvider).setOnClickListener(v -> {
+                                shareStory(true);
+                                if (popupMenu != null) {
+                                    popupMenu.dismiss();
+                                }
+                            });
                         }
 
                         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && !isChannel) {
@@ -3742,15 +3760,88 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (currentStory.storyItem instanceof TL_stories.TL_storyItemSkipped) {
             return;
         }
+        final boolean isVideo = currentStory.isVideo();
+        ensureCurrentStoryFile(file -> saveStoryFileToGallery(file, isVideo));
+    }
+
+    private void ensureCurrentStoryFile(Utilities.Callback<File> onReady) {
         File f = currentStory.getPath();
-        boolean isVideo = currentStory.isVideo();
-        if (f != null && f.exists()) {
-            MediaController.saveFile(f.toString(), getContext(), isVideo ? 1 : 0, null, null, uri -> {
-                BulletinFactory.createSaveToGalleryBulletin(storyContainer, isVideo, resourcesProvider).show();
-            });
-        } else {
-            showDownloadAlert();
+        if (f != null && f.exists() && f.length() > 0) {
+            onReady.run(f);
+            return;
         }
+        if (currentStory.storyItem == null) {
+            showDownloadAlert();
+            return;
+        }
+        final boolean[] done = new boolean[]{false};
+        final AlertDialog[] progressDialogRef = new AlertDialog[1];
+        final Runnable[] cancelDownloadRef = new Runnable[1];
+        final Runnable showProgress = () -> {
+            if (done[0]) {
+                return;
+            }
+            try {
+                AlertDialog dialog = new AlertDialog(getContext(), AlertDialog.ALERT_TYPE_LOADING);
+                dialog.setMessage(getString(R.string.Loading));
+                dialog.setCanceledOnTouchOutside(false);
+                dialog.setCancelable(true);
+                dialog.setOnCancelListener(d -> {
+                    done[0] = true;
+                    if (cancelDownloadRef[0] != null) {
+                        cancelDownloadRef[0].run();
+                    }
+                });
+                progressDialogRef[0] = dialog;
+                dialog.show();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        };
+        final Runnable dismissProgress = () -> {
+            AndroidUtilities.cancelRunOnUIThread(showProgress);
+            if (progressDialogRef[0] != null) {
+                try {
+                    progressDialogRef[0].dismiss();
+                } catch (Exception ignored) {}
+                progressDialogRef[0] = null;
+            }
+        };
+        cancelDownloadRef[0] = MoagramStoryHelper.ensureStoryFile(currentAccount, currentStory.storyItem, file -> {
+            if (done[0]) {
+                return;
+            }
+            done[0] = true;
+            dismissProgress.run();
+            onReady.run(file);
+        }, () -> {
+            if (done[0]) {
+                return;
+            }
+            done[0] = true;
+            dismissProgress.run();
+            showDownloadAlert();
+        });
+        if (!done[0] && cancelDownloadRef[0] != null) {
+            AndroidUtilities.runOnUIThread(showProgress, 250);
+        }
+    }
+
+    private void saveStoryFileToGallery(File f, boolean isVideo) {
+        if (f == null || !f.exists()) {
+            showDownloadAlert();
+            return;
+        }
+        MediaController.saveFile(f.toString(), getContext(), isVideo ? 1 : 0, null, null, uri -> {
+            if (storyContainer != null && storyContainer.isAttachedToWindow()) {
+                BulletinFactory.createSaveToGalleryBulletin(storyContainer, isVideo, resourcesProvider).show();
+            } else {
+                BulletinFactory global = BulletinFactory.global();
+                if (global != null) {
+                    global.createDownloadBulletin(isVideo ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO).show();
+                }
+            }
+        });
     }
 
     private void showDownloadAlert() {
@@ -3940,15 +4031,16 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (!MessagesController.getInstance(currentAccount).storiesEnabled()) {
             return;
         }
-        File f = currentStory.getPath();
-        if (f != null && f.exists()) {
+        final TL_stories.StoryItem targetStory = currentStory.storyItem;
+        ensureCurrentStoryFile(file -> {
+            if (targetStory != null && currentStory.storyItem != targetStory) {
+                return;
+            }
             if (shareAlert != null) {
                 shareAlert.dismiss();
             }
             AndroidUtilities.runOnUIThread(PeerStoriesView.this::openRepostStory, 120);
-        } else {
-            showDownloadAlert();
-        }
+        });
     }
 
     private void shareStory(boolean internal) {
@@ -3964,7 +4056,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                     }
                 };
                 TLRPC.Chat chat = isChannel ? MessagesController.getInstance(currentAccount).getChat(-dialogId) : null;
-                final boolean canRepost = !DISABLE_STORY_REPOSTING && MessagesController.getInstance(currentAccount).storiesEnabled() && (!isChannel && !UserObject.isService(dialogId) || ChatObject.isPublic(chat));
+                final boolean canRepost = !DISABLE_STORY_REPOSTING && MessagesController.getInstance(currentAccount).storiesEnabled() && (!isChannel && !UserObject.isService(dialogId) || ChatObject.isPublic(chat) || SharedConfig.allowSaveRestrictedMedia);
                 shareAlert = new ShareAlert(storyViewer.fragment.getContext(), null, null, link, null, false, link, null, false, false, canRepost, null, shareResourceProvider) {
 
                     @Override
@@ -5097,12 +5189,12 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                     allowShare = currentStory.allowScreenshots() && (currentStory.storyItem.isPublic || SharedConfig.allowSaveRestrictedMedia);
                 }
                 if (allowShare) {
-                    allowShare = currentStory.storyItem.pinned || !StoriesUtilities.isExpired(currentAccount, currentStory.storyItem);
+                    allowShare = SharedConfig.allowSaveRestrictedMedia || currentStory.storyItem.pinned || !StoriesUtilities.isExpired(currentAccount, currentStory.storyItem);
                 }
                 allowRepost = allowShare;
                 if (allowRepost && isChannel) {
                     final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-                    allowRepost = chat != null && ChatObject.isPublic(chat);
+                    allowRepost = chat != null && (ChatObject.isPublic(chat) || SharedConfig.allowSaveRestrictedMedia);
                 }
                 if (allowShareLink) {
                     if (isChannel) {
@@ -7131,9 +7223,16 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
         public File getPath() {
             if (getLocalPath() != null) {
-                return new File(getLocalPath());
+                File local = new File(getLocalPath());
+                if (local.exists() && local.length() > 0) {
+                    return local;
+                }
             }
             if (storyItem != null) {
+                File resolved = MoagramStoryHelper.resolveStoryFile(currentAccount, storyItem);
+                if (resolved != null) {
+                    return resolved;
+                }
                 if (storyItem.media != null && storyItem.media.getDocument() != null) {
                     return FileLoader.getInstance(currentAccount).getPathToAttach(storyItem.media.getDocument());
                 } else if (storyItem.media != null && storyItem.media.photo != null) {

@@ -35,6 +35,7 @@ import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MoagramStoryHelper;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -722,11 +723,16 @@ public class StoryEntry {
 
     public static StoryEntry repostStoryItem(File file, TL_stories.StoryItem storyItem) {
         StoryEntry entry = new StoryEntry();
-        entry.isRepost = true;
-        entry.repostMedia = storyItem.media;
-        entry.repostPeer = MessagesController.getInstance(entry.currentAccount).getPeer(storyItem.dialogId);
-        entry.repostStoryId = storyItem.id;
-        entry.repostCaption = storyItem.caption;
+        boolean restrictedRepost = SharedConfig.allowSaveRestrictedMedia && MoagramStoryHelper.isRestrictedStory(entry.currentAccount, storyItem);
+        if (!restrictedRepost) {
+            entry.isRepost = true;
+            entry.repostMedia = storyItem.media;
+            entry.repostPeer = MessagesController.getInstance(entry.currentAccount).getPeer(storyItem.dialogId);
+            entry.repostStoryId = storyItem.id;
+            entry.repostCaption = storyItem.caption;
+        } else if (!TextUtils.isEmpty(storyItem.caption)) {
+            entry.caption = storyItem.caption;
+        }
         entry.file = file;
         entry.fileDeletable = false;
         entry.width = 720;

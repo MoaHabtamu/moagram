@@ -23,7 +23,7 @@
     <string name="GhostModeStealthSendInfo">Mark messages and saves as background traffic and immediately restore offline status, preventing Moagram from updating your Last Seen or broadcasting you online while keeping other people\'s online status visible.</string>
     <string name="GhostModeNotice">Note: Moagram servers normally update your last seen when you send a message. Ghost Mode flags outgoing messages as background traffic and immediately sends an offline status packet to keep you appearing offline while still seeing others online.</string>
     <string name="SaveRestrictedContent">Allow Saving Restricted Content</string>
-    <string name="SaveRestrictedContentInfo">Allow saving media to gallery, copying text, taking screenshots, and forwarding messages from channels and groups that restrict content saving.</string>
+    <string name="SaveRestrictedContentInfo">Allow saving media and stories to gallery, copying text, taking screenshots, and forwarding messages or stories even when saving or forwarding is restricted.</string>
     <string name="SaveDeletedMessages">Save Deleted Messages</string>
     <string name="SaveDeletedMessagesInfo">Keep messages that were deleted by other users or administrators in your chats.</string>
     <string name="SaveDeletedMedia">Keep Media of Deleted Messages</string>

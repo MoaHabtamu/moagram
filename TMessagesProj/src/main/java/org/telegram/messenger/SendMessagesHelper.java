@@ -4961,6 +4961,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             replyToMsg = replyQuote.message;
         }
 
+        if (sendingStory != null && MoagramStoryHelper.shouldForwardStoryAsMedia(currentAccount, sendingStory, peer)) {
+            MoagramStoryHelper.forwardStoryAsMedia(currentAccount, sendingStory, peer, replyToMsg, replyToTopMsg, notify, scheduleDate, scheduleRepeatPeriod, payStars, sendMessageParams.monoForumPeer, sendMessageParams.suggestionParams);
+            return;
+        }
+
         if (GhostModeController.getInstance(currentAccount).isGhostRead() && GhostModeController.getInstance(currentAccount).markOnReply && peer != 0) {
             TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(peer);
             if (dialog != null && dialog.unread_count > 0) {
