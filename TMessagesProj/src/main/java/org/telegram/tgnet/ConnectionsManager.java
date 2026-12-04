@@ -916,8 +916,12 @@ public class ConnectionsManager extends BaseController {
             if (lastPauseTime != 0 && System.currentTimeMillis() - lastPauseTime > 5000) {
                 getContactsController().checkContacts();
             }
+            boolean resuming = lastPauseTime != 0;
             lastPauseTime = 0;
             native_resumeNetwork(currentAccount, false);
+            if (resuming) {
+                Utilities.stageQueue.postRunnable(() -> getMessagesController().checkForegroundUpdateSync(true));
+            }
         }
     }
 
@@ -935,7 +939,7 @@ public class ConnectionsManager extends BaseController {
                     FileLog.d("java received " + message);
                 }
                 KeepAliveJob.finishJob();
-                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLRPC.Updates) message, false));
+                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().onLiveUpdates(message));
             } else {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d(String.format("java received unknown constructor 0x%x", constructor));
@@ -956,9 +960,14 @@ public class ConnectionsManager extends BaseController {
 
     public static void onConnectionStateChanged(final int state, final int currentAccount) {
         AndroidUtilities.runOnUIThread(() -> {
-            getInstance(currentAccount).connectionState = state;
+            ConnectionsManager manager = getInstance(currentAccount);
+            boolean reconnected = state == ConnectionStateConnected && manager.connectionState != state;
+            manager.connectionState = state;
             FeedReports.connectionChanged(currentAccount, state); // reads in flight at a drop (O7)
             AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+            if (reconnected) {
+                Utilities.stageQueue.postRunnable(() -> manager.getMessagesController().checkForegroundUpdateSync(true));
+            }
         });
     }
 

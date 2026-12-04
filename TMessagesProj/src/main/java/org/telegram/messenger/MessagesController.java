@@ -409,6 +409,11 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean gettingDifference;
     private boolean getDifferenceFirstSync = true;
     public boolean updatingState;
+    private static final long FOREGROUND_UPDATE_IDLE_MS = 15 * 60 * 1000L;
+    private static final long FOREGROUND_SYNC_COOLDOWN_MS = 30 * 1000L;
+    // These timestamps belong to the account's update queue.
+    private long lastUpdateSyncTime = SystemClock.elapsedRealtime();
+    private long lastDifferenceRequestTime;
     public boolean firstGettingTask;
     public boolean registeringForPush;
     private long lastPushRegisterSendTime;
@@ -4547,6 +4552,8 @@ public class MessagesController extends BaseController implements NotificationCe
             createdDialogIds.clear();
             createdScheduledDialogIds.clear();
             gettingDifference = false;
+            lastUpdateSyncTime = SystemClock.elapsedRealtime();
+            lastDifferenceRequestTime = 0;
             resetDialogsPinned = null;
             resetDialogsAll = null;
         });
@@ -8657,6 +8664,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         if (getUserConfig().isClientActivated()) {
             LocalRepeatController.getInstance(currentAccount).tick();
+            checkForegroundUpdateSync(false);
             if (ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 getContactsController().reloadContactsStatusesMaybe(false);
             }
@@ -14461,12 +14469,14 @@ public class MessagesController extends BaseController implements NotificationCe
         if (updatingState) {
             return;
         }
+        lastDifferenceRequestTime = SystemClock.elapsedRealtime();
         updatingState = true;
         TLRPC.TL_updates_getState req = new TLRPC.TL_updates_getState();
         getConnectionsManager().sendRequest(req, (response, error) -> {
             updatingState = false;
             if (error == null) {
                 TLRPC.TL_updates_state res = (TLRPC.TL_updates_state) response;
+                lastUpdateSyncTime = SystemClock.elapsedRealtime();
                 getMessagesStorage().setLastDateValue(res.date);
                 getMessagesStorage().setLastPtsValue(res.pts);
                 getMessagesStorage().setLastSeqValue(res.seq);
@@ -15100,6 +15110,30 @@ public class MessagesController extends BaseController implements NotificationCe
         getDifference(getMessagesStorage().getLastPtsValue(), getMessagesStorage().getLastDateValue(), getMessagesStorage().getLastQtsValue(), false);
     }
 
+    // Called on stageQueue, including after a foreground resume or a reconnect.
+    public void checkForegroundUpdateSync(boolean catchUpNow) {
+        if (currentAccount != UserConfig.selectedAccount || ApplicationLoader.mainInterfacePausedStageQueue
+                || !ApplicationLoader.isScreenOn || !getUserConfig().isClientActivated()
+                || gettingDifference || updatingState
+                || getConnectionsManager().getConnectionState() != ConnectionsManager.ConnectionStateConnected) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (lastDifferenceRequestTime != 0 && now - lastDifferenceRequestTime < FOREGROUND_SYNC_COOLDOWN_MS) {
+            return;
+        }
+        // Telegram recommends recovering after 15 minutes without updates.
+        if (catchUpNow || now - lastUpdateSyncTime >= FOREGROUND_UPDATE_IDLE_MS) {
+            getDifference();
+        }
+    }
+
+    // Called on stageQueue for updates delivered over the live connection.
+    public void onLiveUpdates(TLRPC.Updates updates) {
+        lastUpdateSyncTime = SystemClock.elapsedRealtime();
+        processUpdates(updates, false);
+    }
+
     public void getDifference(int pts, int date, int qts, boolean slice) {
         registerForPush(SharedConfig.pushType, SharedConfig.pushString);
         if (getMessagesStorage().getLastPtsValue() == 0) {
@@ -15109,6 +15143,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (!slice && gettingDifference) {
             return;
         }
+        lastDifferenceRequestTime = SystemClock.elapsedRealtime();
         gettingDifference = true;
         TLRPC.TL_updates_getDifference req = new TLRPC.TL_updates_getDifference();
         req.pts = pts;
@@ -15134,6 +15169,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, (response, error) -> {
             if (error == null) {
                 TLRPC.updates_Difference res = (TLRPC.updates_Difference) response;
+                lastUpdateSyncTime = SystemClock.elapsedRealtime();
                 if (res instanceof TLRPC.TL_updates_differenceTooLong) {
                     AndroidUtilities.runOnUIThread(() -> {
                         loadedFullUsers.clear();
@@ -16141,7 +16177,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (updates instanceof TLRPC.TL_updateShort) {
             ArrayList<TLRPC.Update> arr = new ArrayList<>();
             arr.add(updates.update);
-            processUpdateArray(arr, null, null, false, updates.date);
+            needGetDiff = !processUpdateArray(arr, null, null, false, updates.date);
         } else if (updates instanceof TLRPC.TL_updateShortChatMessage || updates instanceof TLRPC.TL_updateShortMessage) {
             long userId = updates instanceof TLRPC.TL_updateShortChatMessage ? updates.from_id : updates.user_id;
             TLRPC.User user = getUser(userId);
