@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.Keep;
+import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.util.List;
@@ -29,6 +30,7 @@ public interface IMapsProvider {
     ICameraUpdate newCameraUpdateLatLngZoom(LatLng latLng, float zoom);
     ICameraUpdate newCameraUpdateLatLngBounds(ILatLngBounds bounds, int padding);
     IMapStyleOptions loadRawResourceStyle(Context context, int resId);
+    @Nullable
     String getMapsAppPackageName();
     int getInstallMapsString();
 

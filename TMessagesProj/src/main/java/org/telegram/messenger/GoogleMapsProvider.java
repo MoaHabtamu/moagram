@@ -74,12 +74,13 @@ public class GoogleMapsProvider implements IMapsProvider {
 
     @Override
     public String getMapsAppPackageName() {
-        return "com.google.android.apps.maps";
+        // The SDK uses Google Play services directly.
+        return null;
     }
 
     @Override
     public int getInstallMapsString() {
-        return R.string.InstallGoogleMaps;
+        return 0;
     }
 
     @Override

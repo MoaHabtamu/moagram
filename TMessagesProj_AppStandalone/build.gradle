@@ -23,19 +23,21 @@ dependencies {
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
 }
 
-// Keep personal signing credentials in the ignored root local.properties file.
-def localSigning = new Properties()
+// Keep signing credentials and the Maps SDK key in the ignored root local.properties.
+def localProperties = new Properties()
 def localSettingsFile = rootProject.file('local.properties')
 if (localSettingsFile.exists()) {
-    localSettingsFile.withInputStream { localSigning.load(it) }
+    localSettingsFile.withInputStream { localProperties.load(it) }
 }
-def signingValue = { String name -> localSigning.getProperty(name) ?: project.findProperty(name) }
+def localValue = { String name -> localProperties.getProperty(name) ?: project.findProperty(name) }
+def mapsKey = localValue('MOAGRAM_MAPS_API_KEY') ?: providers.environmentVariable('MOAGRAM_MAPS_API_KEY').orNull ?: ''
 
 android {
     compileSdk 36
     buildToolsVersion '36.0.0'
 
     defaultConfig.applicationId = APP_PACKAGE
+    defaultConfig.manifestPlaceholders['moagramMapsApiKey'] = mapsKey.trim()
 
 
     lint {
@@ -56,17 +58,17 @@ android {
 
     signingConfigs {
         debug {
-            storeFile rootProject.file(signingValue("MOAGRAM_KEYSTORE_FILE") ?: "TMessagesProj/config/release.keystore")
-            storePassword (signingValue("MOAGRAM_STORE_PASSWORD") ?: RELEASE_STORE_PASSWORD)
-            keyAlias (signingValue("MOAGRAM_KEY_ALIAS") ?: RELEASE_KEY_ALIAS)
-            keyPassword (signingValue("MOAGRAM_KEY_PASSWORD") ?: RELEASE_KEY_PASSWORD)
+            storeFile rootProject.file(localValue("MOAGRAM_KEYSTORE_FILE") ?: "TMessagesProj/config/release.keystore")
+            storePassword (localValue("MOAGRAM_STORE_PASSWORD") ?: RELEASE_STORE_PASSWORD)
+            keyAlias (localValue("MOAGRAM_KEY_ALIAS") ?: RELEASE_KEY_ALIAS)
+            keyPassword (localValue("MOAGRAM_KEY_PASSWORD") ?: RELEASE_KEY_PASSWORD)
         }
 
         release {
-            storeFile rootProject.file(signingValue("MOAGRAM_KEYSTORE_FILE") ?: "TMessagesProj/config/release.keystore")
-            storePassword (signingValue("MOAGRAM_STORE_PASSWORD") ?: RELEASE_STORE_PASSWORD)
-            keyAlias (signingValue("MOAGRAM_KEY_ALIAS") ?: RELEASE_KEY_ALIAS)
-            keyPassword (signingValue("MOAGRAM_KEY_PASSWORD") ?: RELEASE_KEY_PASSWORD)
+            storeFile rootProject.file(localValue("MOAGRAM_KEYSTORE_FILE") ?: "TMessagesProj/config/release.keystore")
+            storePassword (localValue("MOAGRAM_STORE_PASSWORD") ?: RELEASE_STORE_PASSWORD)
+            keyAlias (localValue("MOAGRAM_KEY_ALIAS") ?: RELEASE_KEY_ALIAS)
+            keyPassword (localValue("MOAGRAM_KEY_PASSWORD") ?: RELEASE_KEY_PASSWORD)
         }
     }
 
@@ -106,6 +108,11 @@ android {
     }
     sourceSets.standalone {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
+    }
+    // Replace the upstream key at higher priority for both Moagram APK variants.
+    sourceSets {
+        afatDebug.manifest.srcFile 'src/maps/AndroidManifest.xml'
+        afatStandalone.manifest.srcFile 'src/maps/AndroidManifest.xml'
     }
 
     flavorDimensions = ["minApi"]
