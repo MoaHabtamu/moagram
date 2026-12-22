@@ -113,6 +113,7 @@ import org.telegram.messenger.BirthdayController;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.GhostModeController;
 import org.telegram.messenger.MoagramConfig;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
@@ -13909,6 +13910,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
             });
         });
+        final GhostModeController ghostMode = GhostModeController.getInstance(currentAccount);
+        io.addChecked(ghostMode.enabled, R.drawable.msg_stories_stealth, getString(R.string.GhostMode), () -> {
+            final boolean next = !ghostMode.enabled;
+            ghostMode.setEnabled(next);
+            if (next && ghostMode.hideOnline) {
+                getMessagesController().sendOfflineStatus();
+            }
+            Context ctx = getContext();
+            if (ctx != null) {
+                Drawable icon = ContextCompat.getDrawable(ctx, R.drawable.msg_stories_stealth);
+                if (icon != null) {
+                    icon = icon.mutate();
+                    icon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_undo_infoColor), PorterDuff.Mode.SRC_IN));
+                    BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(
+                            icon,
+                            getString(next ? R.string.GhostModeEnabledToast : R.string.GhostModeDisabledToast),
+                            getString(R.string.Settings),
+                            () -> presentFragment(new GhostModeActivity(currentAccount))
+                    ).show();
+                }
+            }
+        }, () -> presentFragment(new GhostModeActivity(currentAccount)));
         io.addGap();
         io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
             presentFragment(new ContactsActivity(null));

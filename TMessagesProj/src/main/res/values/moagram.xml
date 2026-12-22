@@ -114,6 +114,8 @@
     <string name="MoagramNone">None</string>
 
     <!-- Ghost Mode quick controls -->
+    <string name="GhostModeEnabledToast">Ghost Mode enabled</string>
+    <string name="GhostModeDisabledToast">Ghost Mode disabled</string>
     <string name="GhostModeMarkReadNow">Mark as Read Now</string>
     <string name="GhostModeMarkedReadToast">Chat marked as read</string>
     <string name="GhostModeLocalHistoryLink">Local History &amp; Media</string>

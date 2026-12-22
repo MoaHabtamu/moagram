@@ -14,10 +14,23 @@ defined_moagram_strings = set(re.findall(r'<string name="(\w+)">', moagram_xml))
 for name in (
     'MoagramSettings', 'MoagramSettingsSubtitle', 'MoagramUxTitle',
     'LocalHistoryTitle', 'HiddenChatsTitle', 'GlobalRepeatsTitle',
-    'BackgroundHealthHeader', 'GhostModeMarkReadNow', 'MoagramProfileIdLabel',
+    'BackgroundHealthHeader', 'GhostModeEnabledToast', 'GhostModeDisabledToast',
+    'GhostModeMarkReadNow', 'MoagramProfileIdLabel',
     'MoagramUxDownloadsHeader', 'MoagramUxDownloadBoost', 'MoagramUxDownloadBoostInfo',
 ):
     assert name in defined_moagram_strings, f'Missing string {name} in moagram.xml'
+
+# 1b. Verify Ghost Mode is exposed from the main chat list overflow (three-dot) menu.
+dialogs_src = (java_root / 'ui/DialogsActivity.java').read_text()
+show_options_idx = dialogs_src.index('private void showItemOptions()')
+show_options_end = dialogs_src.index('io.show();', dialogs_src.index('R.string.SwitchThemeToNight', show_options_idx))
+show_options_body = dialogs_src[show_options_idx:show_options_end]
+assert 'R.string.GhostMode' in show_options_body and 'GhostModeController.getInstance(currentAccount)' in show_options_body, (
+    'DialogsActivity.showItemOptions() must expose Ghost Mode'
+)
+assert 'new GhostModeActivity(currentAccount)' in show_options_body, (
+    'DialogsActivity.showItemOptions() Ghost Mode entry must allow opening GhostModeActivity'
+)
 
 # 2. Verify GhostModeActivity click handler lets LocalHistoryActivity open even when Ghost Mode is OFF.
 ghost_src = (java_root / 'ui/GhostModeActivity.java').read_text()

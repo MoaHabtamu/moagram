@@ -13,6 +13,7 @@ Open **Settings → Ghost Mode** (or **Settings → Moagram Settings → Ghost M
 - Hide online status and outgoing typing/recording indicators.
 - Control outgoing read receipts, including marking a chat as read when replying, plus a per-chat **Mark as Read Now** overflow action when Ghost Read is active.
 - Control story-view reporting and stealth-send behavior.
+- Toggle Ghost Mode quickly from the top three-dot menu on the chat list (tap to toggle with a **Settings** shortcut toast, long-press to open Ghost Mode settings).
 
 These controls change requests sent by this client. They do not make an account anonymous or establish guarantees about what Telegram's servers, recipients, or another signed-in client observe. Behavior can vary with message type and server changes. Test the settings with another account before depending on them.
 
