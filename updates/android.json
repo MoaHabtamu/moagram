@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "package_name": "org.moagram.messenger.web",
-  "version_code": 7403049,
-  "version_name": "13.4.3-Moagram.5",
+  "version_code": 7421009,
+  "version_name": "13.4.6-Moagram.1",
   "min_sdk": 23,
-  "apk_url": "https://github.com/MoaHabtamu/moagram/releases/download/v13.4.3-moagram.5/Moagram-13.4.3-preview.5.apk",
-  "sha256": "d0caa2ce57e3856dabc5785391c4f9943206efd353945952ab757276b75ffb35",
-  "size": 97482047,
+  "apk_url": "https://github.com/MoaHabtamu/moagram/releases/download/v13.4.6-moagram.1/Moagram-13.4.6-preview.1.apk",
+  "sha256": "422eb7c6749f63e882ce95e790ecc41f88a45864aaf903f93fcad13602f0134b",
+  "size": 98279315,
   "critical_below_version_code": 7403009,
-  "notes": "Moagram 13.4.3 preview 5\n\n- Moagram checks for missed messages when you reopen the app, when it reconnects, and after a long quiet period while it stays open.\n- Google Maps loads in the location picker and shared-location screen, including satellite and hybrid views.\n\nRequires Android 6.0 or later. Install over your existing Moagram to keep your accounts and settings.\n",
+  "notes": "Moagram 13.4.6 preview 1\n\n- Updates the base client from Telegram 13.4.3 to Telegram 13.4.6 while keeping all Moagram features, Ghost Mode, Hidden Chats, Local History, push notification delivery, and the option to keep self-destructing media.\n- Adds Ghost Mode to the top three-dot menu on the main chat list: tap to toggle quickly (with a Settings shortcut toast), or long-press to open Ghost Mode settings.\n\nRequires Android 6.0 or later. Install over your existing Moagram to keep your accounts and settings.\n",
   "critical_message": "This update upgrades Moagram to Telegram 13.4.3 and fixes saving and forwarding stories without restrictions. Please install it.",
   "usage_url": "https://moagram-usage.moagram-usage.workers.dev/v1/event"
 }
